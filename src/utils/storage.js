@@ -1,3 +1,4 @@
+import { supabase } from "../lib/supabase";
 import { getCompany, saveCompany, defaultCompany } from "./company";
 
 const KEY = "ngpf_documents";
