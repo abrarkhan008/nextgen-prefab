@@ -1,6 +1,7 @@
 import { useState } from "react";
 import TopBar from "../components/TopBar";
 import { getCompany, saveCompany } from "../utils/company";
+import { pushCompany } from "../utils/storage";
 function NeedToggle({ label, value, onChange }) {
   return (
     <div>
@@ -41,6 +42,7 @@ export default function Settings() {
 
   const save = () => {
     saveCompany(company);
+    pushCompany(company);
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   };
@@ -219,24 +221,24 @@ export default function Settings() {
           />
         </div>
       </div>
-              <div className="card space-y-3">
-          <p className="text-sm font-bold text-steel-800">
-            Header Sub-line (A unit of ...)
-          </p>
-          <div>
-            <label className="field-label">Text</label>
-            <input
-              className="field-input"
-              value={company.unitLineText || ""}
-              onChange={(e) => update({ unitLineText: e.target.value })}
-            />
-          </div>
-          <NeedToggle
-            label="Show this line under company name (Estimation & Quotation)"
-            value={company.showUnitLine !== false}
-            onChange={(v) => update({ showUnitLine: v })}
+      <div className="card space-y-3">
+        <p className="text-sm font-bold text-steel-800">
+          Header Sub-line (A unit of ...)
+        </p>
+        <div>
+          <label className="field-label">Text</label>
+          <input
+            className="field-input"
+            value={company.unitLineText || ""}
+            onChange={(e) => update({ unitLineText: e.target.value })}
           />
         </div>
+        <NeedToggle
+          label="Show this line under company name (Estimation & Quotation)"
+          value={company.showUnitLine !== false}
+          onChange={(v) => update({ showUnitLine: v })}
+        />
+      </div>
 
       <div className="fixed bottom-0 left-0 right-0 border-t border-steel-100 bg-white p-4 safe-bottom">
         <button onClick={save} className="btn-primary w-full">

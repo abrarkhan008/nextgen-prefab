@@ -40,7 +40,10 @@ export default function Home() {
   const [docs, setDocs] = useState([]);
 
   useEffect(() => {
-    setDocs(getAllDocuments().slice(0, 8));
+    const load = () => setDocs(getAllDocuments().slice(0, 8));
+    load();
+    window.addEventListener("ngpf-docs-changed", load);
+    return () => window.removeEventListener("ngpf-docs-changed", load);
   }, []);
 
   const remove = (id) => {

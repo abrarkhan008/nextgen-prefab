@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { HashRouter, Routes, Route } from "react-router-dom";
+import { startSync } from "./utils/storage";
 import Home from "./pages/Home";
 import Settings from "./pages/Settings";
 import History from "./pages/History";
@@ -14,7 +16,12 @@ import EstimationEditor from "./pages/EstimationEditor";
 import DeckingEditor from "./pages/DeckingEditor";
 import DeckingSummary from "./pages/DeckingSummary";
 import DrawingEditor from "./pages/DrawingEditor";
+
 export default function App() {
+  useEffect(() => {
+    startSync();
+  }, []);
+
   return (
     <HashRouter>
       <div className="mx-auto min-h-screen max-w-md bg-white shadow-xl">
