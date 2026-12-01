@@ -66,5 +66,6 @@ export function generateMaterialListPdf(doc_, rows, grandTotal, company) {
     margin: { left: MARGIN, right: MARGIN },
   });
 
+  drawWatermarkAllPages(pdf);
   return pdf;
 }

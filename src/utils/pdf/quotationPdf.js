@@ -11,7 +11,7 @@ import {
 } from "./common";
 import { amountInWords } from "../numberToWords";
 import { gstSummary, sumItems, roundTotal } from "../calc";
-import { drawWatermark } from "./pdfBranding";
+import { drawWatermarkAllPages } from "./pdfBranding";
 
 // A4 page height in mm (jsPDF default unit here is "mm", format "a4").
 // Defined locally so this file works even if common.js doesn't export it.
@@ -71,8 +71,6 @@ function pageNumber(pdf, n) {
 
 // Draws the standard letterhead + logo, returns the y position right after it
 function pageHeader(pdf, company, title) {
-  drawWatermark(pdf);
-
   const unitLine =
     company.showUnitLine !== false
       ? company.unitLineText || "(A unit of AM welding and fabrication)"
@@ -587,5 +585,6 @@ export function generateQuotationPdf(doc_, company) {
   });
   pageNumber(pdf, 7);
 
+  drawWatermarkAllPages(pdf);
   return pdf;
 }

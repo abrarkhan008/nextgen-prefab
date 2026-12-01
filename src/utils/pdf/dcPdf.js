@@ -14,12 +14,17 @@ import {
 } from "./common";
 import { amountInWords } from "../numberToWords";
 import { sumItems, roundTotal } from "../calc";
-import { drawSignatureStamp, drawWatermark } from "./pdfBranding";
+import { drawSignatureStamp, drawWatermarkAllPages } from "./pdfBranding";
 
 export function generateDcPdf(doc_, company) {
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
-  drawWatermark(pdf);
-  let y = drawCompanyHeader(pdf, company, "DELIVERY CHALLAN");
+
+  const isInward = doc_.direction === "inward";
+  let y = drawCompanyHeader(
+    pdf,
+    company,
+    isInward ? "DELIVERY CHALLAN (INWARD)" : "DELIVERY CHALLAN (OUTWARD)",
+  );
   const leftY0 = y;
   // // Left block: To / client
   // const leftY0 = y;
@@ -53,7 +58,7 @@ export function generateDcPdf(doc_, company) {
   pdf.setTextColor(60, 70, 80);
 
   // ---------- BILL TO ----------
-  pdf.text("BILL TO", MARGIN, y);
+  pdf.text(isInward ? "BILLED FROM" : "BILL TO", MARGIN, y);
 
   y += 5;
 
@@ -290,5 +295,6 @@ export function generateDcPdf(doc_, company) {
 
   drawFooterNote(pdf, 289, "This is a computer generated document.");
 
+  drawWatermarkAllPages(pdf);
   return pdf;
 }

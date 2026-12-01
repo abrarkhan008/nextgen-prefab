@@ -14,11 +14,11 @@ import {
 } from "./common";
 import { amountInWords } from "../numberToWords";
 import { gstSummary } from "../calc";
-import { drawSignatureStamp, drawWatermark } from "./pdfBranding";
+import { drawSignatureStamp, drawWatermarkAllPages } from "./pdfBranding";
 
 export function generateInvoicePdf(doc_, company) {
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
-  drawWatermark(pdf);
+
   const isProforma = doc_.type === "proforma";
 
   const documentTitle = isProforma ? "PROFORMA INVOICE" : "TAX INVOICE";
@@ -295,5 +295,6 @@ export function generateInvoicePdf(doc_, company) {
 
   drawFooterNote(pdf, footerY, "This is a computer generated invoice.");
 
+  drawWatermarkAllPages(pdf);
   return pdf;
 }

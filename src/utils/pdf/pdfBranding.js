@@ -84,3 +84,12 @@ export function drawWatermark(pdf) {
     console.warn("Watermark error:", e);
   }
 }
+// Draws the watermark on top of every page (after all tables/boxes are drawn)
+export function drawWatermarkAllPages(pdf) {
+  const total = pdf.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    pdf.setPage(i);
+    drawWatermark(pdf);
+  }
+  pdf.setPage(total);
+}

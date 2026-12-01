@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import TopBar from "../components/TopBar";
 import { getAllDocuments, deleteDocument } from "../utils/storage";
 
@@ -39,7 +39,11 @@ const TYPE_META = {
 
 export default function History() {
   const [docs, setDocs] = useState([]);
+  const [searchParams] = useSearchParams();
+  const typeParam = searchParams.get("type");
+  const lockedType = TYPE_META[typeParam] ? typeParam : null;
   const [filter, setFilter] = useState("all");
+  const activeFilter = lockedType || filter;
 
   const load = () => setDocs(getAllDocuments());
   useEffect(() => {
@@ -53,15 +57,32 @@ export default function History() {
     deleteDocument(id);
     load();
   };
-  const visible = (filter === "all" ? docs : docs.filter((d) => d.type === filter)).filter(
-    (d) => TYPE_META[d.type],
-  );
+  const visible = (
+    activeFilter === "all" ? docs : docs.filter((d) => d.type === activeFilter)
+  )
+    .filter((d) => TYPE_META[d.type])
+    .sort(
+      (a, b) =>
+        String(b.date || "").localeCompare(String(a.date || "")) ||
+        (Number(b.docNo) || 0) - (Number(a.docNo) || 0),
+    );
 
   return (
     <div className="min-h-full bg-steel-50 pb-10">
-      <TopBar title="All Documents" subtitle={`${docs.length} saved`} />
+      <TopBar
+        title={
+          lockedType
+            ? `${TYPE_META[lockedType].label} History`
+            : "All Documents"
+        }
+        subtitle={`${visible.length} saved`}
+      />
 
-      <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar">
+      <div
+        className={`${
+          lockedType ? "hidden" : "flex"
+        } gap-2 overflow-x-auto px-4 py-3 no-scrollbar`}
+      >
         {["all", ...Object.keys(TYPE_META)].map((f) => (
           <button
             key={f}

@@ -7,7 +7,7 @@ import {
   drawCompanyHeader,
   fmtDate,
 } from "./common";
-import { drawWatermark } from "./pdfBranding";
+import { drawWatermarkAllPages } from "./pdfBranding";
 import { buildDeckingSummary, fmtKg } from "../decking";
 
 const PAGE_HEIGHT = 297;
@@ -33,7 +33,7 @@ export function generateDeckingPdf(doc_, company) {
   const summary = buildDeckingSummary(doc_);
 
   // ---------- page 1 header ----------
-  drawWatermark(pdf);
+
   let y = drawCompanyHeader(pdf, company, "DECKING SHEET - MEMBERS WEIGHT");
 
   pdf.setFont("helvetica", "normal");
@@ -309,5 +309,6 @@ export function generateDeckingPdf(doc_, company) {
     );
   }
 
+  drawWatermarkAllPages(pdf);
   return pdf;
 }

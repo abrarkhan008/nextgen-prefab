@@ -19,6 +19,7 @@ function blankDoc() {
   return {
     id: newId(),
     type: "dc",
+    direction: "outward",
     docNo: getNextNumber("dc"),
     date: new Date().toISOString().slice(0, 10),
     // woNo: "",
@@ -41,7 +42,7 @@ function blankDoc() {
     driverPhone: "",
     items: [emptyItem()],
     notes:
-      "We hereby certify that the goods mentioned above are being transported for the purpose of ______ only.",
+      "NOT FOR SALE. We hereby certify that the goods mentioned above are being transported for the purpose of JOB WORK only.",
   };
 }
 
@@ -50,6 +51,7 @@ export default function DCEditor() {
   const navigate = useNavigate();
   const [doc_, setDoc] = useState(blankDoc);
   const company = getCompany();
+  const isInward = doc_.direction === "inward";
 
   useEffect(() => {
     if (id && id !== "new") {
@@ -132,6 +134,25 @@ export default function DCEditor() {
       <TopBar title="DC Bill" subtitle={`DC No. ${doc_.docNo}`} />
 
       <div className="space-y-4 p-4">
+        <div className="card">
+          <label className="field-label">Challan Type</label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => update({ direction: "inward" })}
+              className={isInward ? "btn-primary" : "btn-secondary"}
+            >
+              ⬇️ Inward
+            </button>
+            <button
+              type="button"
+              onClick={() => update({ direction: "outward" })}
+              className={!isInward ? "btn-primary" : "btn-secondary"}
+            >
+              ⬆️ Outward
+            </button>
+          </div>
+        </div>
         <div className="card grid grid-cols-2 gap-3">
           <div>
             <label className="field-label">DC No</label>
@@ -197,7 +218,9 @@ export default function DCEditor() {
         </div>
 
         <div className="card space-y-3">
-          <p className="text-sm font-bold text-steel-800">Bill To</p>
+          <p className="text-sm font-bold text-steel-800">
+            {isInward ? "Billed From" : "Bill To"}
+          </p>
           <div>
             <label className="field-label">Client Name</label>
             <input
@@ -234,7 +257,7 @@ export default function DCEditor() {
               onClick={copyBillToShipTo}
               className="rounded-lg bg-steel-800 px-3 py-2 text-xs font-semibold text-white"
             >
-              Same as Bill To
+              Same as {isInward ? "Billed From" : "Bill To"}
             </button>
           </div>
 
