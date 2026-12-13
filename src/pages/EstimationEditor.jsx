@@ -57,7 +57,13 @@ function blankDoc() {
     materialUsed: "",
     applyGst: false,
     notes: DEFAULT_NOTES.map(toNote),
-    workout: { rows: [], profit: 10, gst: false },
+    workout: {
+      work: "",
+      items: [],
+      extraItems: [],
+      profit: 10,
+      gst: false,
+    },
   };
 }
 
@@ -285,6 +291,10 @@ export default function EstimationEditor() {
         <WorkoutPlanner
           value={doc_.workout}
           onChange={(workout) => update({ workout })}
+          clientName={doc_.client.name}
+          date={doc_.date}
+          onClientNameChange={(name) => updateClient({ name })}
+          onDateChange={(date) => update({ date })}
           gstPercent={gstPercent}
           onSend={sendToEstimate}
         />
