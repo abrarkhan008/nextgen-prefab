@@ -1,5 +1,7 @@
 import { round2 } from "../utils/calc";
+import { getCompany } from "../utils/company";
 import { newId } from "../utils/storage";
+import watermarkImage from "../assets/watermark-logo.png";
 import {
   WORKOUT_PRESETS,
   WORKOUT_UNITS,
@@ -11,27 +13,12 @@ import {
   resolveWorkoutItems,
 } from "../utils/estimationWorkout";
 
-const Field = ({ label, children, className = "" }) => (
-  <div className={className}>
-    <label className="field-label">{label}</label>
-    {children}
-  </div>
-);
-
-const Num = ({ value, onChange, ...p }) => (
-  <input
-    type="number"
-    inputMode="decimal"
-    className="field-input"
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    {...p}
-  />
-);
+const CELL_INPUT =
+  "w-full bg-transparent px-1.5 py-1 !text-[12px] text-slate-900 placeholder-slate-400 focus:bg-sky-50 focus:outline-none";
 
 function Chips({ values, current, onPick, suffix = "" }) {
   return (
-    <div className="mt-1 flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1.5">
       {values.map((v) => (
         <button
           key={v}
@@ -51,252 +38,6 @@ function Chips({ values, current, onPick, suffix = "" }) {
   );
 }
 
-function ItemCard({
-  item,
-  computedItem,
-  idx,
-  totalItems,
-  totalMaterialWeight,
-  onPatch,
-  onMove,
-  onRemove,
-}) {
-  const sizes = item.sizes?.length ? item.sizes : [emptySizeRow()];
-  const compSizes = computedItem?.sizes || [];
-  const isCombined = !!item.combineTotals;
-
-  const patchSize = (sizeId, patch) =>
-    onPatch({
-      sizes: sizes.map((s) => (s.id === sizeId ? { ...s, ...patch } : s)),
-    });
-
-  const addSize = () => {
-    const lastUnit = sizes[sizes.length - 1]?.unit || "NO'S";
-    onPatch({ sizes: [...sizes, emptySizeRow({ unit: lastUnit })] });
-  };
-
-  const removeSize = (sizeId) => {
-    if (sizes.length <= 1) return;
-    onPatch({ sizes: sizes.filter((s) => s.id !== sizeId) });
-  };
-
-  return (
-    <div className="card space-y-3">
-      {/* Item header: SL NO + Description + Move/Delete */}
-      <div className="flex items-start gap-2">
-        <span className="mt-6 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-steel-800 text-xs font-bold text-white">
-          {idx + 1}
-        </span>
-        <Field label="Description" className="flex-1">
-          <input
-            className="field-input uppercase"
-            placeholder="e.g. MS PLATE, BEAM TRUSS"
-            value={item.description}
-            onChange={(e) => onPatch({ description: e.target.value })}
-          />
-        </Field>
-        <div className="mt-6 flex items-center gap-1">
-          {idx > 0 && (
-            <button
-              type="button"
-              title="Move up"
-              onClick={() => onMove(-1)}
-              className="rounded-lg border border-steel-200 px-2 py-1.5 text-xs font-bold text-steel-600 hover:bg-steel-100"
-            >
-              ↑
-            </button>
-          )}
-          {idx < totalItems - 1 && (
-            <button
-              type="button"
-              title="Move down"
-              onClick={() => onMove(1)}
-              className="rounded-lg border border-steel-200 px-2 py-1.5 text-xs font-bold text-steel-600 hover:bg-steel-100"
-            >
-              ↓
-            </button>
-          )}
-          <button
-            type="button"
-            title="Remove item"
-            onClick={onRemove}
-            className="rounded-lg px-2 py-1.5 text-sm font-bold text-steel-400 hover:text-red-500"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-
-      {/* Mode toggle for combined rows like Steel Structure Fabrication */}
-      <label className="flex items-center gap-2 text-xs font-semibold text-steel-600">
-        <input
-          type="checkbox"
-          checked={isCombined}
-          onChange={(e) => onPatch({ combineTotals: e.target.checked })}
-        />
-        Combine sizes into 1 Total Weight &amp; Cost (e.g. Fabrication)
-      </label>
-
-      {/* Size sub-rows */}
-      <div className="space-y-2.5">
-        {sizes.map((s, si) => {
-          const cs = compSizes[si] || {};
-          const unitList = WORKOUT_UNITS.includes(s.unit)
-            ? WORKOUT_UNITS
-            : [s.unit, ...WORKOUT_UNITS].filter(Boolean);
-
-          return (
-            <div
-              key={s.id}
-              className="space-y-2 rounded-xl border border-steel-200 bg-steel-50/60 p-2.5"
-            >
-              <div className="flex items-start gap-2">
-                <Field
-                  label={sizes.length > 1 ? `Size ${si + 1}` : "Sizes"}
-                  className="flex-1"
-                >
-                  <input
-                    className="field-input uppercase"
-                    placeholder={
-                      isCombined
-                        ? "e.g. NEW MATERIALS / OLD MATERIALS"
-                        : 'e.g. 6"X6"X8 MM (optional)'
-                    }
-                    value={s.size}
-                    onChange={(e) => patchSize(s.id, { size: e.target.value })}
-                  />
-                </Field>
-                {sizes.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeSize(s.id)}
-                    className="mt-6 px-1.5 py-1 text-xs font-bold text-steel-400 hover:text-red-500"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              {isCombined && (
-                <label className="flex items-center gap-2 text-[11px] font-semibold text-steel-700">
-                  <input
-                    type="checkbox"
-                    checked={!!s.autoNewWeight}
-                    onChange={(e) =>
-                      patchSize(s.id, { autoNewWeight: e.target.checked })
-                    }
-                  />
-                  Auto-use Total Material Weight (
-                  {fmtWorkoutNum(totalMaterialWeight)} KG)
-                </label>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Quantity">
-                  {isCombined && s.autoNewWeight ? (
-                    <input
-                      type="number"
-                      className="field-input bg-steel-100 font-semibold text-steel-700"
-                      value={totalMaterialWeight}
-                      readOnly
-                    />
-                  ) : (
-                    <Num
-                      placeholder="0"
-                      value={s.qty}
-                      onChange={(v) => patchSize(s.id, { qty: v })}
-                    />
-                  )}
-                </Field>
-                <Field label="Unit">
-                  <select
-                    className="field-input"
-                    value={s.unit}
-                    onChange={(e) => patchSize(s.id, { unit: e.target.value })}
-                  >
-                    {unitList.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-
-              {!isCombined && (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Field label="Weight in KG (per unit)">
-                      <Num
-                        placeholder="Blank if no weight"
-                        value={s.weightPerUnit}
-                        onChange={(v) =>
-                          patchSize(s.id, { weightPerUnit: v })
-                        }
-                      />
-                    </Field>
-                    <Field label="Cost (₹)">
-                      <Num
-                        placeholder="0"
-                        value={s.cost}
-                        onChange={(v) => patchSize(s.id, { cost: v })}
-                      />
-                    </Field>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 text-xs">
-                    <span className="font-semibold text-steel-500">
-                      {cs.hasWeight
-                        ? `TOTAL WEIGHT: ${fmtWorkoutNum(cs.totalWeight)} KG`
-                        : `QTY: ${fmtWorkoutNum(cs.effectiveQty)} ${s.unit || ""}`}
-                    </span>
-                    <span className="font-mono font-bold text-steel-900">
-                      ₹ {fmtWorkoutNum(cs.totalCost || 0)}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        onClick={addSize}
-        className="btn-secondary w-full py-2 text-xs"
-      >
-        + Add Size
-      </button>
-
-      {isCombined && (
-        <div className="space-y-2 rounded-xl border border-steel-200 bg-steel-50 p-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Combined Total Weight">
-              <div className="field-input bg-steel-100 font-mono font-bold text-steel-800">
-                {fmtWorkoutNum(computedItem?.combinedTotalWeight || 0)} KG
-              </div>
-            </Field>
-            <Field label="Cost (₹ per KG)">
-              <Num
-                placeholder="0"
-                value={item.combinedCost}
-                onChange={(v) => onPatch({ combinedCost: v })}
-              />
-            </Field>
-          </div>
-          <div className="flex items-center justify-between border-t border-steel-200 pt-2 text-xs">
-            <span className="font-bold text-steel-600">TOTAL COST</span>
-            <span className="font-mono text-sm font-bold text-steel-900">
-              ₹ {fmtWorkoutNum(computedItem?.combinedTotalCost || 0)}
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function WorkoutPlanner({
   value,
   onChange,
@@ -307,6 +48,7 @@ export default function WorkoutPlanner({
   gstPercent,
   onSend,
 }) {
+  const company = getCompany();
   const items = resolveWorkoutItems(value);
   const extraItems = value.extraItems || [];
   const calc = computeWorkout(value, gstPercent);
@@ -316,6 +58,74 @@ export default function WorkoutPlanner({
 
   const patchItem = (id, patch) =>
     setItems(items.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+
+  const patchSize = (itemId, sizeId, patch) =>
+    setItems(
+      items.map((it) => {
+        if (it.id !== itemId) return it;
+        const sizes = it.sizes?.length ? it.sizes : [emptySizeRow()];
+        return {
+          ...it,
+          sizes: sizes.map((s) => (s.id === sizeId ? { ...s, ...patch } : s)),
+        };
+      }),
+    );
+
+  const addSizeToItem = (itemId) =>
+    setItems(
+      items.map((it) => {
+        if (it.id !== itemId) return it;
+        const sizes = it.sizes?.length ? it.sizes : [emptySizeRow()];
+        const lastUnit = sizes[sizes.length - 1]?.unit || "NO'S";
+        return { ...it, sizes: [...sizes, emptySizeRow({ unit: lastUnit })] };
+      }),
+    );
+
+  const removeSizeFromItem = (itemId, sizeId) =>
+    setItems(
+      items.map((it) => {
+        if (it.id !== itemId) return it;
+        const sizes = it.sizes || [];
+        if (sizes.length <= 1) return it;
+        return { ...it, sizes: sizes.filter((s) => s.id !== sizeId) };
+      }),
+    );
+
+  const applyPresetToItem = (itemId, presetLabel) => {
+    const preset = WORKOUT_PRESETS.find((p) => p.label === presetLabel);
+    if (!preset) return;
+    setItems(
+      items.map((it) => {
+        if (it.id !== itemId) return it;
+        const sizes = it.sizes?.length ? it.sizes : [emptySizeRow()];
+        const hasBlankSingleSize =
+          sizes.length === 1 &&
+          !sizes[0].size &&
+          !sizes[0].qty &&
+          !sizes[0].weightPerUnit &&
+          !sizes[0].cost;
+
+        if (preset.sizes && hasBlankSingleSize) {
+          return {
+            ...it,
+            description: preset.description,
+            combineTotals: !!preset.combineTotals,
+            sizes: preset.sizes.map((s) => emptySizeRow(s)),
+          };
+        }
+
+        return {
+          ...it,
+          description: preset.description,
+          combineTotals: preset.combineTotals ?? it.combineTotals,
+          sizes:
+            hasBlankSingleSize && preset.unit
+              ? [{ ...sizes[0], unit: preset.unit }]
+              : sizes,
+        };
+      }),
+    );
+  };
 
   const moveItem = (idx, dir) => {
     const target = idx + dir;
@@ -328,7 +138,7 @@ export default function WorkoutPlanner({
 
   const removeItem = (id) => setItems(items.filter((it) => it.id !== id));
 
-  const addPreset = (preset) => {
+  const addPresetRow = (preset) => {
     setItems([
       ...items,
       emptyWorkoutItem({
@@ -344,7 +154,9 @@ export default function WorkoutPlanner({
     onChange({ ...value, extraItems: nextExtras });
 
   const patchExtra = (id, patch) =>
-    setExtras(extraItems.map((ex) => (ex.id === id ? { ...ex, ...patch } : ex)));
+    setExtras(
+      extraItems.map((ex) => (ex.id === id ? { ...ex, ...patch } : ex)),
+    );
 
   const send = () => {
     const out = [];
@@ -394,53 +206,27 @@ export default function WorkoutPlanner({
     onSend(out, !!value.gst);
   };
 
-  return (
-    <div className="space-y-4 p-4 pt-1">
-      {/* Header details matching TO / DATE / WORK in PDF */}
-      <div className="card space-y-3">
-        <p className="text-sm font-bold text-steel-800">
-          Estimation Header Details
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="TO (Client Name)">
-            <input
-              className="field-input uppercase"
-              placeholder="e.g. T GOWDRU (GTD)"
-              value={clientName || ""}
-              onChange={(e) => onClientNameChange(e.target.value)}
-            />
-          </Field>
-          <Field label="Date">
-            <input
-              type="date"
-              className="field-input"
-              value={date || ""}
-              onChange={(e) => onDateChange(e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Work">
-          <input
-            className="field-input uppercase"
-            placeholder="e.g. ROOF WORK (STEEL WORK)"
-            value={value.work || ""}
-            onChange={(e) => onChange({ ...value, work: e.target.value })}
-          />
-        </Field>
-      </div>
+  const contactLine = [
+    company.email,
+    company.phone ? `Mob: ${company.phone}` : "",
+  ]
+    .filter(Boolean)
+    .join("   ");
 
+  return (
+    <div className="space-y-3 p-3 pt-1">
       {/* Quick-add presets */}
-      <div className="card">
-        <p className="mb-2 text-sm font-bold text-steel-800">
-          Tap to add item
+      <div className="card p-3">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-steel-500">
+          Tap to add row to sheet
         </p>
         <div className="flex flex-wrap gap-1.5">
           {WORKOUT_PRESETS.map((p) => (
             <button
               key={p.label}
               type="button"
-              onClick={() => addPreset(p)}
-              className="rounded-full border border-steel-200 bg-steel-50 px-3 py-1.5 text-xs font-semibold text-steel-700 active:scale-95"
+              onClick={() => addPresetRow(p)}
+              className="rounded-full border border-steel-200 bg-steel-50 px-2.5 py-1 text-[11px] font-semibold text-steel-700 active:scale-95"
             >
               + {p.label}
             </button>
@@ -448,147 +234,710 @@ export default function WorkoutPlanner({
         </div>
       </div>
 
-      {items.length === 0 && (
-        <div className="card text-center text-sm text-steel-400">
-          No items added yet. Tap a preset above to begin.
-        </div>
-      )}
+      {/* PDF-style Editable Bill Sheet */}
+      <div className="rounded-2xl border border-steel-200 bg-white p-2 shadow-sm">
+        <p className="mb-1.5 px-1 text-[11px] font-medium text-steel-400">
+          Entry sheet matches output PDF — tap any cell to select or edit. Scroll
+          sideways if needed →
+        </p>
 
-      {items.map((it, idx) => (
-        <ItemCard
-          key={it.id}
-          item={it}
-          computedItem={calc.items[idx]}
-          idx={idx}
-          totalItems={items.length}
-          totalMaterialWeight={calc.totalMaterialWeight}
-          onPatch={(patch) => patchItem(it.id, patch)}
-          onMove={(dir) => moveItem(idx, dir)}
-          onRemove={() => removeItem(it.id)}
-        />
-      ))}
-
-      {/* Profit, GST & Totals */}
-      {items.length > 0 && (
-        <div className="card space-y-3">
-          <p className="text-sm font-bold text-steel-800">Profit &amp; Totals</p>
-          <Field label="Profit %">
-            <Chips
-              values={[0, 10, 15, 20, 25]}
-              current={calc.profitPercent}
-              onPick={(v) => onChange({ ...value, profit: v })}
-              suffix="%"
-            />
-            <input
-              type="number"
-              className="field-input mt-2"
-              placeholder="Custom %"
-              value={value.profit ?? ""}
-              onChange={(e) => onChange({ ...value, profit: e.target.value })}
-            />
-          </Field>
-
-          <label className="flex items-center gap-2 text-xs font-semibold text-steel-600">
-            <input
-              type="checkbox"
-              checked={!!value.gst}
-              onChange={(e) => onChange({ ...value, gst: e.target.checked })}
-            />
-            Add GST ({gstPercent}%)
-          </label>
-
-          <div className="space-y-1.5 rounded-xl bg-steel-50 p-3 text-sm">
-            <div className="flex justify-between text-xs text-steel-600">
-              <span>TOTAL MATERIAL WEIGHT</span>
-              <span className="font-mono font-semibold">
-                {fmtWorkoutNum(calc.totalMaterialWeight)} KG
-              </span>
+        <div className="overflow-x-auto rounded-lg border border-steel-200 bg-white">
+          <div className="relative min-w-[820px] bg-white p-3.5">
+            {/* Subtle Watermark behind sheet */}
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-[0.06]">
+              <img
+                src={watermarkImage}
+                alt=""
+                className="max-h-[420px] max-w-[420px] object-contain"
+              />
             </div>
-            <div className="flex justify-between">
-              <span>SUB TOTAL COST</span>
-              <span className="font-mono font-semibold">
-                ₹ {fmtWorkoutNum(calc.subTotalCost)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>PROFIT {calc.profitPercent}%</span>
-              <span className="font-mono font-semibold">
-                ₹ {fmtWorkoutNum(calc.profitAmount)}
-              </span>
-            </div>
-            {value.gst && (
-              <div className="flex justify-between">
-                <span>GST {gstPercent}%</span>
-                <span className="font-mono font-semibold">
-                  ₹ {fmtWorkoutNum(calc.gstAmount)}
+
+            <div className="relative z-10">
+              {/* Top Company Header (Logo + Details, same as PDF top side) */}
+              <div className="relative mb-2.5 flex items-center justify-center border-b-2 border-slate-800 pb-2.5 pt-1">
+                {company.logoDataUrl && (
+                  <img
+                    src={company.logoDataUrl}
+                    alt="Company Logo"
+                    className="absolute left-0 top-0 h-16 w-24 object-contain"
+                  />
+                )}
+                <div className="px-28 text-center">
+                  <p className="text-xl font-extrabold leading-tight text-red-700">
+                    {company.name || "Company Name"}
+                  </p>
+                  {company.showUnitLine !== false && company.unitLineText && (
+                    <p className="text-[11px] font-medium text-blue-700">
+                      {company.unitLineText}
+                    </p>
+                  )}
+                  {company.addressLine1 && (
+                    <p className="text-[10px] text-slate-600">
+                      {company.addressLine1}
+                    </p>
+                  )}
+                  {company.addressLine2 && (
+                    <p className="text-[10px] text-slate-600">
+                      {company.addressLine2}
+                    </p>
+                  )}
+                  {company.addressLine3 && (
+                    <p className="text-[10px] text-slate-600">
+                      {company.addressLine3}
+                    </p>
+                  )}
+                  {contactLine && (
+                    <p className="text-[10px] text-slate-600">{contactLine}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Main Estimation Sheet Table */}
+              <table className="w-full table-fixed border-collapse border border-slate-800 text-[12px] text-slate-900">
+                <colgroup>
+                  <col className="w-[46px]" />
+                  <col className="w-[172px]" />
+                  <col className="w-[128px]" />
+                  <col className="w-[64px]" />
+                  <col className="w-[54px]" />
+                  <col className="w-[74px]" />
+                  <col className="w-[82px]" />
+                  <col className="w-[72px]" />
+                  <col className="w-[92px]" />
+                  <col className="w-[58px]" />
+                </colgroup>
+
+                <thead>
+                  {/* Row 1: Blue ESTIMATION Banner */}
+                  <tr>
+                    <th
+                      colSpan={10}
+                      className="border border-slate-800 bg-[#a9c8e4] py-1.5 text-center text-sm font-extrabold tracking-wide text-slate-900"
+                    >
+                      ESTIMATION
+                    </th>
+                  </tr>
+
+                  {/* Row 2: TO + DATE */}
+                  <tr>
+                    <td
+                      colSpan={10}
+                      className="border border-slate-800 px-2 py-1"
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="font-bold">TO</span>
+                        <label className="flex items-center gap-1.5 font-bold">
+                          <span>DATE :</span>
+                          <input
+                            type="date"
+                            value={date || ""}
+                            onChange={(e) => onDateChange(e.target.value)}
+                            className="rounded border border-slate-300 bg-white px-1.5 py-0.5 !text-[12px] font-bold text-slate-900 focus:border-slate-700 focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {/* Row 3: Client Name */}
+                  <tr>
+                    <td colSpan={10} className="border border-slate-800 p-0">
+                      <input
+                        type="text"
+                        placeholder="ENTER CLIENT NAME (e.g. T GOWDRU (GTD))"
+                        value={clientName || ""}
+                        onChange={(e) => onClientNameChange(e.target.value)}
+                        className="w-full bg-transparent px-2 py-1.5 !text-[12px] font-bold uppercase text-slate-900 placeholder-slate-400 focus:bg-sky-50 focus:outline-none"
+                      />
+                    </td>
+                  </tr>
+
+                  {/* Row 4: WORK */}
+                  <tr>
+                    <td colSpan={10} className="border border-slate-800 p-0">
+                      <div className="flex items-center px-2 py-0.5">
+                        <span className="shrink-0 font-bold">WORK :&nbsp;</span>
+                        <input
+                          type="text"
+                          placeholder="e.g. ROOF WORK (STEEL WORK)"
+                          value={value.work || ""}
+                          onChange={(e) =>
+                            onChange({ ...value, work: e.target.value })
+                          }
+                          className="w-full bg-transparent py-1 !text-[12px] font-bold uppercase text-slate-900 placeholder-slate-400 focus:bg-sky-50 focus:outline-none"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+
+                  {/* Row 5: Column Headers */}
+                  <tr className="bg-slate-50 text-center text-[11px] font-bold text-slate-900">
+                    <th className="border border-slate-800 px-1 py-1.5">
+                      SL NO
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5">
+                      DESCRIPTION
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5">
+                      SIZES
+                    </th>
+                    <th
+                      colSpan={2}
+                      className="border border-slate-800 px-1 py-1.5"
+                    >
+                      QUANTITY
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5 leading-tight">
+                      WEIGHT
+                      <br />
+                      IN KG
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5 leading-tight">
+                      TOTAL
+                      <br />
+                      WEIGHT
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5">
+                      COST
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5">
+                      TOTAL COST
+                    </th>
+                    <th className="border border-slate-800 px-1 py-1.5 text-[10px]">
+                      EDIT
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {items.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={10}
+                        className="border border-slate-800 py-6 text-center text-xs text-slate-400"
+                      >
+                        No items yet — tap a preset chip above or &quot;+ Add
+                        Row&quot; below.
+                      </td>
+                    </tr>
+                  )}
+
+                  {items.map((item, idx) => {
+                    const comp = calc.items[idx] || {};
+                    const sizes = item.sizes?.length
+                      ? item.sizes
+                      : [emptySizeRow()];
+                    const span = sizes.length;
+                    const isCombined = !!item.combineTotals;
+
+                    return sizes.map((s, si) => {
+                      const cs = comp.sizes?.[si] || {};
+                      const unitList = WORKOUT_UNITS.includes(s.unit)
+                        ? WORKOUT_UNITS
+                        : [s.unit, ...WORKOUT_UNITS].filter(Boolean);
+
+                      return (
+                        <tr key={s.id} className="align-middle">
+                          {/* SL NO (merged across sizes) */}
+                          {si === 0 && (
+                            <td
+                              rowSpan={span}
+                              className="border border-slate-800 px-1 py-1 text-center align-middle"
+                            >
+                              <div className="font-bold">{idx + 1}</div>
+                              <button
+                                type="button"
+                                title="Add another size sub-row under this item"
+                                onClick={() => addSizeToItem(item.id)}
+                                className="mt-1 rounded border border-slate-300 bg-slate-50 px-1 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200"
+                              >
+                                +Size
+                              </button>
+                            </td>
+                          )}
+
+                          {/* DESCRIPTION (merged across sizes; select or type freely) */}
+                          {si === 0 && (
+                            <td
+                              rowSpan={span}
+                              className="border border-slate-800 p-0 align-middle"
+                            >
+                              <div className="flex items-center">
+                                <textarea
+                                  rows={span > 1 ? 2 : 1}
+                                  placeholder="TYPE OR PICK..."
+                                  value={item.description}
+                                  onChange={(e) =>
+                                    patchItem(item.id, {
+                                      description: e.target.value,
+                                    })
+                                  }
+                                  className="w-full resize-none bg-transparent px-1.5 py-1 !text-[12px] font-semibold uppercase leading-tight text-slate-900 placeholder-slate-400 focus:bg-sky-50 focus:outline-none"
+                                />
+                                <select
+                                  aria-label="Pick item description"
+                                  title="Select standard description"
+                                  value=""
+                                  onChange={(e) => {
+                                    if (e.target.value) {
+                                      applyPresetToItem(
+                                        item.id,
+                                        e.target.value,
+                                      );
+                                    }
+                                  }}
+                                  className="w-5 shrink-0 cursor-pointer border-l border-slate-200 bg-slate-50 py-1 !text-[11px] text-slate-600 focus:outline-none"
+                                >
+                                  <option value="">▾</option>
+                                  {WORKOUT_PRESETS.filter(
+                                    (p) => p.description,
+                                  ).map((p) => (
+                                    <option key={p.label} value={p.label}>
+                                      {p.description}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </td>
+                          )}
+
+                          {/* SIZES */}
+                          <td className="border border-slate-800 p-0 align-middle">
+                            <div className="flex items-center">
+                              <input
+                                type="text"
+                                placeholder={
+                                  isCombined ? "NEW / OLD MAT." : "SIZE"
+                                }
+                                value={s.size}
+                                onChange={(e) =>
+                                  patchSize(item.id, s.id, {
+                                    size: e.target.value,
+                                  })
+                                }
+                                className={`${CELL_INPUT} uppercase`}
+                              />
+                              {span > 1 && (
+                                <button
+                                  type="button"
+                                  title="Remove this size row"
+                                  onClick={() =>
+                                    removeSizeFromItem(item.id, s.id)
+                                  }
+                                  className="px-1 text-[11px] font-bold text-slate-400 hover:text-red-600"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                            {isCombined && (
+                              <label className="flex cursor-pointer items-center gap-1 border-t border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                <input
+                                  type="checkbox"
+                                  checked={!!s.autoNewWeight}
+                                  onChange={(e) =>
+                                    patchSize(item.id, s.id, {
+                                      autoNewWeight: e.target.checked,
+                                    })
+                                  }
+                                />
+                                <span>
+                                  Auto ({fmtWorkoutNum(calc.totalMaterialWeight)}
+                                  )
+                                </span>
+                              </label>
+                            )}
+                          </td>
+
+                          {/* QUANTITY (Numeric) */}
+                          <td className="border border-slate-800 p-0 align-middle">
+                            {isCombined && s.autoNewWeight ? (
+                              <div className="bg-slate-50 px-1.5 py-1 text-right font-mono text-[12px] font-semibold text-slate-800">
+                                {fmtWorkoutNum(calc.totalMaterialWeight)}
+                              </div>
+                            ) : (
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={s.qty}
+                                onChange={(e) =>
+                                  patchSize(item.id, s.id, {
+                                    qty: e.target.value,
+                                  })
+                                }
+                                className={`${CELL_INPUT} text-right font-mono`}
+                              />
+                            )}
+                          </td>
+
+                          {/* QUANTITY (Unit selector) */}
+                          <td className="border border-slate-800 p-0 align-middle">
+                            <select
+                              value={s.unit}
+                              onChange={(e) =>
+                                patchSize(item.id, s.id, {
+                                  unit: e.target.value,
+                                })
+                              }
+                              className="w-full bg-transparent px-1 py-1 !text-[11px] font-semibold text-slate-800 focus:bg-sky-50 focus:outline-none"
+                            >
+                              {unitList.map((u) => (
+                                <option key={u} value={u}>
+                                  {u}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+
+                          {/* WEIGHT IN KG */}
+                          <td className="border border-slate-800 p-0 align-middle">
+                            {!isCombined ? (
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                placeholder=""
+                                value={s.weightPerUnit}
+                                onChange={(e) =>
+                                  patchSize(item.id, s.id, {
+                                    weightPerUnit: e.target.value,
+                                  })
+                                }
+                                className={`${CELL_INPUT} text-right font-mono`}
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1 text-right text-slate-300">
+                                &nbsp;
+                              </div>
+                            )}
+                          </td>
+
+                          {/* TOTAL WEIGHT */}
+                          {!isCombined ? (
+                            <td className="border border-slate-800 bg-slate-50/50 px-1.5 py-1 text-right font-mono text-[12px] text-slate-900">
+                              {cs.hasWeight
+                                ? fmtWorkoutNum(cs.totalWeight)
+                                : ""}
+                            </td>
+                          ) : (
+                            si === 0 && (
+                              <td
+                                rowSpan={span}
+                                className="border border-slate-800 bg-slate-50/50 px-1.5 py-1 text-right font-mono text-[12px] font-semibold text-slate-900"
+                              >
+                                {comp.combinedTotalWeight > 0
+                                  ? fmtWorkoutNum(comp.combinedTotalWeight)
+                                  : ""}
+                              </td>
+                            )
+                          )}
+
+                          {/* COST */}
+                          {!isCombined ? (
+                            <td className="border border-slate-800 p-0 align-middle">
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={s.cost}
+                                onChange={(e) =>
+                                  patchSize(item.id, s.id, {
+                                    cost: e.target.value,
+                                  })
+                                }
+                                className={`${CELL_INPUT} text-right font-mono`}
+                              />
+                            </td>
+                          ) : (
+                            si === 0 && (
+                              <td
+                                rowSpan={span}
+                                className="border border-slate-800 p-0 align-middle"
+                              >
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  placeholder="0"
+                                  value={item.combinedCost}
+                                  onChange={(e) =>
+                                    patchItem(item.id, {
+                                      combinedCost: e.target.value,
+                                    })
+                                  }
+                                  className={`${CELL_INPUT} text-right font-mono`}
+                                />
+                              </td>
+                            )
+                          )}
+
+                          {/* TOTAL COST */}
+                          {!isCombined ? (
+                            <td className="border border-slate-800 bg-slate-50/50 px-1.5 py-1 text-right font-mono text-[12px] font-semibold text-slate-900">
+                              {cs.totalCost > 0
+                                ? fmtWorkoutNum(cs.totalCost)
+                                : ""}
+                            </td>
+                          ) : (
+                            si === 0 && (
+                              <td
+                                rowSpan={span}
+                                className="border border-slate-800 bg-slate-50/50 px-1.5 py-1 text-right font-mono text-[12px] font-semibold text-slate-900"
+                              >
+                                {comp.combinedTotalCost > 0
+                                  ? fmtWorkoutNum(comp.combinedTotalCost)
+                                  : ""}
+                              </td>
+                            )
+                          )}
+
+                          {/* ROW ACTIONS */}
+                          {si === 0 && (
+                            <td
+                              rowSpan={span}
+                              className="border border-slate-800 bg-slate-50/60 px-0.5 py-1 text-center align-middle"
+                            >
+                              <div className="flex flex-col items-center gap-1">
+                                <div className="flex gap-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    title="Move up"
+                                    onClick={() => moveItem(idx, -1)}
+                                    className="rounded border border-slate-300 bg-white px-1 text-[10px] font-bold text-slate-700 disabled:opacity-30"
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === items.length - 1}
+                                    title="Move down"
+                                    onClick={() => moveItem(idx, 1)}
+                                    className="rounded border border-slate-300 bg-white px-1 text-[10px] font-bold text-slate-700 disabled:opacity-30"
+                                  >
+                                    ↓
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  title="Combine sizes into 1 Total Weight & Cost (e.g. Fabrication)"
+                                  onClick={() =>
+                                    patchItem(item.id, {
+                                      combineTotals: !isCombined,
+                                    })
+                                  }
+                                  className={`rounded border px-1 py-0.5 text-[9px] font-bold ${
+                                    isCombined
+                                      ? "border-slate-800 bg-slate-800 text-white"
+                                      : "border-slate-300 bg-white text-slate-600"
+                                  }`}
+                                >
+                                  Comb
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Delete row"
+                                  onClick={() => removeItem(item.id)}
+                                  className="text-[11px] font-bold text-red-500 hover:text-red-700"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    });
+                  })}
+                </tbody>
+
+                <tfoot>
+                  {/* SUB TOTAL COST */}
+                  <tr className="font-bold">
+                    <td className="border border-slate-800 px-1 py-1.5" />
+                    <td
+                      colSpan={7}
+                      className="border border-slate-800 px-2 py-1.5 text-right"
+                    >
+                      SUB TOTAL COST
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">
+                      {fmtWorkoutNum(calc.subTotalCost)}
+                    </td>
+                    <td className="border border-slate-800 bg-slate-50/60" />
+                  </tr>
+
+                  {/* PROFIT % */}
+                  <tr className="font-bold">
+                    <td className="border border-slate-800 px-1 py-1.5" />
+                    <td
+                      colSpan={7}
+                      className="border border-slate-800 px-2 py-1 text-right"
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <span>PROFIT</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          value={value.profit ?? ""}
+                          onChange={(e) =>
+                            onChange({ ...value, profit: e.target.value })
+                          }
+                          className="w-12 rounded border border-slate-300 bg-white px-1 py-0.5 text-right font-mono !text-[12px] font-bold text-slate-900 focus:border-slate-700 focus:outline-none"
+                        />
+                        <span>%</span>
+                      </span>
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">
+                      {fmtWorkoutNum(calc.profitAmount)}
+                    </td>
+                    <td className="border border-slate-800 bg-slate-50/60" />
+                  </tr>
+
+                  {/* OPTIONAL GST ROW */}
+                  {value.gst && (
+                    <tr className="font-bold">
+                      <td className="border border-slate-800 px-1 py-1.5" />
+                      <td
+                        colSpan={7}
+                        className="border border-slate-800 px-2 py-1.5 text-right"
+                      >
+                        GST {gstPercent}%
+                      </td>
+                      <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">
+                        {fmtWorkoutNum(calc.gstAmount)}
+                      </td>
+                      <td className="border border-slate-800 bg-slate-50/60" />
+                    </tr>
+                  )}
+
+                  {/* GRAND TOTAL */}
+                  <tr className="bg-slate-50 font-extrabold">
+                    <td className="border border-slate-800 px-1 py-1.5" />
+                    <td
+                      colSpan={7}
+                      className="border border-slate-800 px-2 py-1.5 text-right"
+                    >
+                      GRAND TOTAL
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">
+                      {fmtWorkoutNum(calc.grandTotal)}
+                    </td>
+                    <td className="border border-slate-800 bg-slate-50/60" />
+                  </tr>
+                </tfoot>
+              </table>
+
+              {/* Quick + Add Row right under the table */}
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    addPresetRow({
+                      description: "",
+                      unit: "NO'S",
+                    })
+                  }
+                  className="rounded-lg border border-dashed border-slate-400 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  + Add Row
+                </button>
+                <span className="text-[11px] text-slate-500">
+                  Total Material Weight:{" "}
+                  <strong className="font-mono text-slate-800">
+                    {fmtWorkoutNum(calc.totalMaterialWeight)} KG
+                  </strong>
                 </span>
               </div>
-            )}
-            <div className="flex justify-between border-t border-steel-200 pt-1.5 font-bold text-steel-900">
-              <span>GRAND TOTAL</span>
-              <span className="font-mono">
-                ₹ {fmtWorkoutNum(calc.grandTotal)}
-              </span>
+
+              {/* Extra Work / Below-Table Rows (matches "1 OLD STRUCTURE REMOVING 65000") */}
+              <div className="mt-4 space-y-1.5 border-t border-dashed border-slate-200 pt-3">
+                {extraItems.map((ex, i) => (
+                  <div
+                    key={ex.id}
+                    className="flex items-center gap-2 text-[12px]"
+                  >
+                    <span className="w-8 text-center font-semibold text-slate-700">
+                      {i + 1}
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="e.g. OLD STRUCTURE REMOVING"
+                      value={ex.description}
+                      onChange={(e) =>
+                        patchExtra(ex.id, { description: e.target.value })
+                      }
+                      className="w-64 rounded border border-slate-300 bg-white px-2 py-1 !text-[12px] uppercase text-slate-900 focus:border-slate-700 focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      placeholder="Amount"
+                      value={ex.amount}
+                      onChange={(e) =>
+                        patchExtra(ex.id, { amount: e.target.value })
+                      }
+                      className="w-28 rounded border border-slate-300 bg-white px-2 py-1 text-right font-mono !text-[12px] text-slate-900 focus:border-slate-700 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExtras(
+                          extraItems.filter((item) => item.id !== ex.id),
+                        )
+                      }
+                      className="px-1.5 text-xs font-bold text-slate-400 hover:text-red-600"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setExtras([...extraItems, emptyExtraItem()])}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  + Add Extra Line Below Table
+                </button>
+              </div>
             </div>
           </div>
-
-          <button type="button" className="btn-primary w-full" onClick={send}>
-            Send to Estimate →
-          </button>
-          <p className="text-[11px] text-steel-400">
-            Profit is added into each rate, so the client only sees the final
-            rate in the estimate.
-          </p>
         </div>
-      )}
+      </div>
 
-      {/* Additional / Extra lines shown below the table in PDF */}
-      <div className="card space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-steel-800">
-            Extra Work / Notes Below Table
-          </p>
-          <span className="text-[11px] text-steel-400">Optional</span>
+      {/* Profit quick chips, GST toggle & Send to Estimate */}
+      <div className="card space-y-3 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-steel-500">
+            Quick Profit %
+          </span>
+          <Chips
+            values={[0, 10, 15, 20, 25]}
+            current={calc.profitPercent}
+            onPick={(v) => onChange({ ...value, profit: v })}
+            suffix="%"
+          />
         </div>
-        {extraItems.map((ex, i) => (
-          <div key={ex.id} className="flex items-start gap-2">
-            <span className="mt-2.5 w-4 text-xs font-bold text-steel-500">
-              {i + 1}
-            </span>
-            <input
-              className="field-input flex-1 uppercase"
-              placeholder="e.g. OLD STRUCTURE REMOVING"
-              value={ex.description}
-              onChange={(e) =>
-                patchExtra(ex.id, { description: e.target.value })
-              }
-            />
-            <input
-              type="number"
-              inputMode="decimal"
-              className="field-input w-28"
-              placeholder="Amount"
-              value={ex.amount}
-              onChange={(e) => patchExtra(ex.id, { amount: e.target.value })}
-            />
-            <button
-              type="button"
-              onClick={() =>
-                setExtras(extraItems.filter((item) => item.id !== ex.id))
-              }
-              className="mt-2 px-1 text-steel-400 hover:text-red-500"
-            >
-              ✕
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-steel-600">
+          <input
+            type="checkbox"
+            checked={!!value.gst}
+            onChange={(e) => onChange({ ...value, gst: e.target.checked })}
+          />
+          Add GST ({gstPercent}%)
+        </label>
+
+        {items.length > 0 && (
+          <>
+            <button type="button" className="btn-primary w-full" onClick={send}>
+              Send to Estimate →
             </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={() => setExtras([...extraItems, emptyExtraItem()])}
-          className="btn-secondary w-full py-2 text-xs"
-        >
-          + Add Extra Line
-        </button>
+            <p className="text-[11px] text-steel-400">
+              Profit is added into each rate, so the client only sees the final
+              rate in the estimate.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
